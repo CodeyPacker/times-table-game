@@ -10,6 +10,9 @@ import '@fontsource/nunito/latin-900.css';
 import './style.css';
 registerSW({ immediate: true });
 
+// Practice mode starts with the 1 to 8 tables selected.
+const DEFAULT_TABLES = [1, 2, 3, 4, 5, 6, 7, 8];
+
 function ConfettiShapes({ small = false }) {
   return <div className={`shapes ${small ? 'small' : ''}`} aria-hidden="true"><span className="shape square one"/><span className="shape dot two"/><span className="shape triangle three"/><span className="shape cross four">+</span><span className="shape dot five"/><span className="shape triangle six"/></div>;
 }
@@ -18,6 +21,7 @@ function App() {
   const [mode, setMode] = useState('solo');
   const [names, setNames] = useState(['', '']);
   const [max, setMax] = useState(8);
+  const [tables, setTables] = useState(DEFAULT_TABLES);
   const [min, setMin] = useState(1);
   const [randomized, setRandomized] = useState(false);
   const [testQuestions, setTestQuestions] = useState([]);
@@ -25,7 +29,14 @@ function App() {
   const [duration, setDuration] = useState(60);
   const [scores, setScores] = useState([0, 0]);
   const [ties, setTies] = useState(0);
-  const [q, setQ] = useState(() => question(8));
+  const [q, setQ] = useState(() => question(DEFAULT_TABLES));
+  // Add or remove one table. Keep at least one so there is always something to practice.
+  function toggleTable(n) {
+    setTables(old => {
+      if (!old.includes(n)) return [...old, n].sort((x, y) => x - y);
+      return old.length > 1 ? old.filter(t => t !== n) : old;
+    });
+  }
   const [revealed, setRevealed] = useState(false);
   const [deadline, setDeadline] = useState(null);
   const [remaining, setRemaining] = useState(60);
@@ -66,7 +77,7 @@ function App() {
     pointer.current = null;
     const deck = mode === 'knowledge' ? knowledgeQuestions(min, max, randomized) : [];
     setTestQuestions(deck); setQuestionIndex(0);
-    setScores([0, 0]); setTies(0); setQ(deck[0] ?? question(max)); setRevealed(false);
+    setScores([0, 0]); setTies(0); setQ(deck[0] ?? question(tables)); setRevealed(false);
     setDrag({ x: 0, y: 0 }); setDragging(false); setExit(null); setEnding(false);
     const time = mode === 'knowledge' ? null : duration;
     setRemaining(time); setDeadline(time === null ? null : Date.now() + time * 1000);
@@ -92,7 +103,7 @@ function App() {
       }
       if (mode === 'knowledge') {
         setQ(testQuestions[questionIndex + 1]); setQuestionIndex(n => n + 1);
-      } else setQ(old => question(max, old));
+      } else setQ(old => question(tables, old));
       setRevealed(false); setExit(null);
       setDrag({ x: 0, y: 0 }); setCardId(n => n + 1); locked.current = false;
     }, 260);
@@ -149,7 +160,7 @@ function App() {
         <fieldset><legend>Choose your range</legend><div className="range-fields"><label>From<select value={min} onChange={e => {const n = Number(e.target.value); setMin(n); if (n > max) setMax(n);}}>{Array.from({length:12}, (_, i) => i + 1).map(n => <option key={n}>{n}</option>)}</select></label><label>To<select value={max} onChange={e => {const n = Number(e.target.value); setMax(n); if (n < min) setMin(n);}}>{Array.from({length:12}, (_, i) => i + 1).map(n => <option key={n}>{n}</option>)}</select></label></div><p className="field-help">Both numbers will be between {min} and {max}.</p></fieldset>
         <fieldset className="time-field"><legend>Question order</legend><div className="order-grid">{[[false, 'In order'], [true, 'Mixed up']].map(([value, label]) => <button key={label} className={`time-button ${randomized === value ? 'active' : ''}`} aria-pressed={randomized === value} onClick={() => setRandomized(value)}>{label}</button>)}</div></fieldset>
         <p className="field-help">{(max - min + 1) * (max - min + 2) / 2} questions · No timer · Each pair once</p>
-      </> : <><fieldset><legend>Biggest number <span className="selection-pill">Up to {max}</span></legend><div className="number-grid">{Array.from({length: 12}, (_, i) => i + 1).map(n => <button key={n} className={`number-button ${max === n ? 'active' : ''}`} aria-pressed={max === n} onClick={() => {setMax(n); if (n < min) setMin(n);}}>{n}</button>)}</div><p className="field-help">Both numbers will be between 1 and {max}.</p></fieldset>
+      </> : <><fieldset><legend>Tables to practice <span className="selection-pill">{tables.length} selected</span></legend><div className="number-grid">{Array.from({length: 12}, (_, i) => i + 1).map(n => <button key={n} className={`number-button ${tables.includes(n) ? 'active' : ''}`} aria-pressed={tables.includes(n)} onClick={() => toggleTable(n)}>{n}</button>)}</div><p className="field-help">Each question is one of your numbers times 1 to 12.</p></fieldset>
       <fieldset className="time-field"><legend>Time limit</legend><div className="time-grid">{[[30,'30 sec'],[60,'1 min'],[null,'No limit']].map(([value,label]) => <button key={label} className={`time-button ${duration === value ? 'active' : ''}`} aria-pressed={duration === value} onClick={() => setDuration(value)}>{label}</button>)}</div></fieldset></>}
       <div className="setup-bottom"><div className="game-summary">{mode === 'knowledge' ? 'Take your time. See what you know.' : mode === 'solo' ? 'Just you and your next little win.' : `${names[0].trim()} vs ${names[1].trim()}. Let’s go!`}</div><button className="primary" onClick={start}>Let’s play <ArrowRight size={21}/></button></div>
     </section>}
@@ -168,7 +179,7 @@ function App() {
       </div>
       <div className={`answer-controls ${mode === 'duo' ? 'duo' : ''}`}><button className="score-button coral-button" disabled={!!exit} onClick={() => tapScore('left')}><ArrowLeft size={21}/><span>{leftName}</span></button>{mode === 'duo' && <button className="score-button tie-button" disabled={!!exit} onClick={() => tapScore('tie')}><ArrowUp size={20}/><span>Tie</span></button>}<button className="score-button teal-button" disabled={!!exit} onClick={() => tapScore('right')}><span>{rightName}</span><ArrowRight size={21}/></button></div>
       <p className="play-help" aria-live="polite">{revealed ? mode !== 'duo' ? 'Swipe left or right, or use the buttons.' : 'Swipe toward a player. Swipe up for a tie.' : 'Tap the card or a button to reveal the answer.'}</p>
-      <span className="round-label">{mode === 'duo' && ties > 0 ? `${ties} ${ties === 1 ? 'tie' : 'ties'} · ` : ''}{mode === 'knowledge' ? `Numbers ${min} to ${max}` : `Numbers up to ${max}`}</span>
+      <span className="round-label">{mode === 'duo' && ties > 0 ? `${ties} ${ties === 1 ? 'tie' : 'ties'} · ` : ''}{mode === 'knowledge' ? `Numbers ${min} to ${max}` : `Tables ${tables.join(', ')}`}</span>
     </section>}
 
     {screen === 'results' && <section className="screen results-screen"><ConfettiShapes/><div className="trophy"><Trophy size={42}/></div><span className="eyebrow">{mode === 'knowledge' ? total === testQuestions.length ? 'TEST COMPLETE!' : 'TEST STOPPED' : duration !== null && remaining === 0 ? 'TIME’S UP!' : 'THAT’S A WRAP!'}</span><h1>{mode === 'knowledge' ? total === testQuestions.length ? `${Math.round(scores[1] / testQuestions.length * 100)}% correct` : 'Keep practicing!' : total === 0 ? 'Ready next time!' : mode === 'solo' ? 'Look at you go!' : scores[0] === scores[1] ? 'It’s a draw!' : `${scores[0] > scores[1] ? leftName : rightName} wins!`}</h1><p>{mode === 'knowledge' ? `${scores[1]} correct out of ${total} answered. ${total === testQuestions.length ? 'Based on the answers you marked.' : 'Finish the whole test to see how much you know.'}` : total === 0 ? 'Your next little win is waiting.' : 'Every card is a little more confidence.'}</p><div className="result-scores"><div className="score coral"><span>{leftName}</span><strong>{scores[0]}</strong></div><div className="score teal"><span>{rightName}</span><strong>{scores[1]}</strong></div></div><p className="result-detail">{mode === 'knowledge' ? `${total} of ${testQuestions.length} questions answered` : <>{total} {total === 1 ? 'card' : 'cards'} played{mode === 'duo' ? ` · ${ties} ${ties === 1 ? 'tie' : 'ties'}` : total > 0 ? ` · ${Math.round(scores[1] / total * 100)}% correct` : ''}</>}</p><div className="result-actions"><button className="primary" onClick={start}>Play again <RotateCw size={20}/></button><button className="secondary" onClick={() => setScreen('setup')}>Change challenge</button><button className="text-button" onClick={() => setScreen('welcome')}>Back to start</button></div></section>}

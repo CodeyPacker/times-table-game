@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { question, swipeDirection, remainingSeconds, knowledgeQuestions } from './game.js';
-test('questions stay within every selected boundary and avoid immediate repeats', () => {
-  for (let max = 1; max <= 12; max++) {
+test('questions use only the chosen tables and avoid immediate repeats', () => {
+  for (const tables of [[1], [7], [3, 9], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]]) {
     let previous;
     for (let i = 0; i < 500; i++) {
-      const next = question(max, previous);
-      assert.ok(next.a >= 1 && next.a <= max && next.b >= 1 && next.b <= max);
-      if (max > 1 && previous) assert.notDeepEqual(next, previous);
-      assert.ok(next.a * next.b <= max * max);
+      const next = question(tables, previous);
+      assert.ok(tables.includes(next.a));
+      assert.ok(next.b >= 1 && next.b <= 12);
+      if (previous) assert.notDeepEqual(next, previous);
       previous = next;
     }
   }

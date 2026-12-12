@@ -1,10 +1,9 @@
-export function question(max, previous, random = Math.random) {
-  // Select uniformly from all pairs except the previous one, when possible.
-  const count = max * max;
-  const prior = previous ? (previous.a - 1) * max + previous.b - 1 : -1;
-  let index = Math.floor(random() * (count - (prior >= 0 && count > 1 ? 1 : 0)));
-  if (count > 1 && prior >= 0 && index >= prior) index++;
-  return { a: Math.floor(index / max) + 1, b: index % max + 1 };
+export function question(tables, previous, random = Math.random) {
+  // Each question is one chosen table times a number from 1 to 12.
+  // Skip the previous question so the same card never shows twice in a row.
+  const pairs = tables.flatMap(a => Array.from({ length: 12 }, (_, i) => ({ a, b: i + 1 })));
+  const choices = previous ? pairs.filter(p => p.a !== previous.a || p.b !== previous.b) : pairs;
+  return choices[Math.floor(random() * choices.length)];
 }
 export function swipeDirection(x, y, mode) {
   if (mode === 'duo' && y < -85 && Math.abs(y) > Math.abs(x)) return 'tie';
